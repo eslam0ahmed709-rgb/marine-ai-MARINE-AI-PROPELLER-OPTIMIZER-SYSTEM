@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marine AI Optimizer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Orbitron:wght@400;700;900&display=swap');
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --gold:#c8922a;--gold-light:#f0b84a;--navy:#03090f;
+  --panel:rgba(4,18,32,0.88);--border:rgba(200,146,42,0.28);
+  --text:#e8dcc8;--text-dim:rgba(232,220,200,0.5);
+}
+body{overflow-x:hidden;background:var(--navy);color:var(--text);font-family:'Cairo',sans-serif}
+.screen{display:none;min-height:100vh}
+.screen.active{display:flex}
+
+/* ══════════════ WELCOME ══════════════ */
+#welcome{
+  flex-direction:column;align-items:center;justify-content:center;
+  padding:32px 20px;position:relative;overflow:hidden;
+}
+
+/* animated ocean background */
+.ocean-bg{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 120% 60% at 50% 110%, #0a3d6b 0%, transparent 55%),
+    radial-gradient(ellipse 80% 40% at 20% 80%, #072a4a 0%, transparent 50%),
+    linear-gradient(180deg, #03090f 0%, #051828 40%, #082844 70%, #041830 100%);
+}
+.stars{position:absolute;inset:0;overflow:hidden}
+.star{position:absolute;border-radius:50%;background:#fff;animation:twinkle var(--d,3s) ease-in-out infinite var(--delay,0s)}
+@keyframes twinkle{0%,100%{opacity:.1}50%{opacity:.9}}
+
+/* sea surface */
+.sea-surface{
+  position:absolute;bottom:0;left:0;right:0;height:38%;
+  background:linear-gradient(180deg,
+    rgba(8,60,100,0.0) 0%,
+    rgba(6,45,80,0.55) 20%,
+    rgba(5,35,65,0.85) 60%,
+    rgba(3,20,45,0.98) 100%);
+  overflow:hidden;
+}
+.sea-wave{
+  position:absolute;left:-100%;right:-100%;
+  border-radius:50%;opacity:0.12;
+}
+.sea-wave:nth-child(1){
+  top:-60px;height:120px;
+  background:linear-gradient(180deg,#1a7abf,transparent);
+  animation:wave1 8s ease-in-out infinite;
+}
+.sea-wave:nth-child(2){
+  top:-40px;height:90px;
+  background:linear-gradient(180deg,#0d5a94,transparent);
+  animation:wave1 11s ease-in-out infinite reverse 1s;
+  opacity:0.08;
+}
+.sea-wave:nth-child(3){
+  top:-25px;height:60px;
+  background:linear-gradient(180deg,rgba(200,146,42,0.6),transparent);
+  animation:wave1 14s ease-in-out infinite 3s;
+  opacity:0.06;
+}
+@keyframes wave1{0%,100%{transform:translateX(0) scaleY(1)}50%{transform:translateX(6%) scaleY(1.08)}}
+
+/* light caustics */
+.caustic{
+  position:absolute;border-radius:50%;
+  background:radial-gradient(circle,rgba(100,180,255,0.06),transparent 70%);
+  animation:caustic var(--cd,6s) ease-in-out infinite var(--cdelay,0s);
+}
+@keyframes caustic{0%,100%{transform:scale(1) translate(0,0);opacity:.4}50%{transform:scale(1.3) translate(3%,2%);opacity:.7}}
+
+.logo-ring{
+  width:112px;height:112px;border-radius:50%;
+  border:2px solid var(--gold);
+  display:flex;align-items:center;justify-content:center;
+  font-size:54px;margin-bottom:24px;
+  position:relative;z-index:2;
+  box-shadow:0 0 50px rgba(200,146,42,0.25),0 0 0 8px rgba(200,146,42,0.06);
+  animation:logoGlow 3s ease-in-out infinite;
+}
+@keyframes logoGlow{0%,100%{box-shadow:0 0 50px rgba(200,146,42,0.2),0 0 0 8px rgba(200,146,42,0.05)}50%{box-shadow:0 0 80px rgba(200,146,42,0.45),0 0 0 14px rgba(200,146,42,0.1)}}
+
+.site-title{
+  font-family:'Orbitron',sans-serif;
+  font-size:clamp(22px,5.5vw,40px);font-weight:900;
+  letter-spacing:4px;text-align:center;color:#fff;
+  position:relative;z-index:2;margin-bottom:5px;
+  text-shadow:0 0 40px rgba(200,146,42,0.4);
+}
+.site-title span{color:var(--gold-light)}
+.site-sub{
+  font-size:13px;color:var(--text-dim);text-align:center;
+  letter-spacing:2px;margin-bottom:32px;position:relative;z-index:2;
+}
+
+.cards-grid{
+  display:grid;grid-template-columns:1fr;gap:11px;
+  width:100%;max-width:480px;margin-bottom:28px;position:relative;z-index:2;
+}
+.section-label{
+  font-size:10px;letter-spacing:2.5px;color:var(--gold);
+  text-align:center;margin-bottom:7px;font-family:'Orbitron',sans-serif;
+}
+.info-card{
+  background:rgba(4,18,35,0.75);
+  border:1px solid var(--border);border-radius:14px;
+  padding:14px 20px;display:flex;align-items:center;gap:12px;
+  backdrop-filter:blur(16px);direction:rtl;
+}
+.info-card.supervisor{
+  border-color:rgba(200,146,42,0.55);
+  background:rgba(200,146,42,0.07);
+}
+.students-row{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.students-row .info-card{
+  flex-direction:column;align-items:flex-end;
+  text-align:right;gap:6px;padding:16px 14px;
+}
+.card-icon{font-size:20px}
+.card-text{font-size:13px;font-weight:700}
+.card-role{font-size:11px;color:var(--text-dim);margin-top:2px}
+
+.start-btn{
+  position:relative;z-index:2;width:100%;max-width:480px;padding:17px;
+  border:none;border-radius:14px;
+  background:linear-gradient(135deg,#d4982e 0%,#f0b840 50%,#c8862a 100%);
+  color:#04111e;font-family:'Cairo',sans-serif;font-size:17px;font-weight:700;
+  cursor:pointer;letter-spacing:1px;
+  transition:transform .2s,box-shadow .2s;
+  box-shadow:0 8px 32px rgba(200,146,42,0.4);
+}
+.start-btn:hover{transform:translateY(-2px);box-shadow:0 14px 44px rgba(200,146,42,0.6)}
+.start-btn:active{transform:translateY(1px)}
+
+/* ══════════════ MAIN INPUT ══════════════ */
+#main{
+  flex-direction:column;align-items:center;justify-content:center;
+  padding:30px 20px;position:relative;overflow:hidden;
+}
+.main-ocean-bg{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 100% 50% at 50% 100%, #082844 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 20%, rgba(200,146,42,0.05) 0%, transparent 50%),
+    linear-gradient(160deg, #03090f 0%, #051525 50%, #041020 100%);
+}
+/* subtle bubbles */
+.bubble{
+  position:absolute;border-radius:50%;
+  border:1px solid rgba(100,180,255,0.2);
+  animation:bubble-rise var(--bd,8s) ease-in infinite var(--bdelay,0s);
+  opacity:0;
+}
+@keyframes bubble-rise{
+  0%{transform:translateY(0) scale(1);opacity:0}
+  10%{opacity:.5}
+  90%{opacity:.2}
+  100%{transform:translateY(-100vh) scale(1.5);opacity:0}
+}
+
+.main-box{
+  width:100%;max-width:560px;
+  background:rgba(4,15,30,0.82);
+  border:1px solid var(--border);border-radius:22px;
+  padding:34px 30px;backdrop-filter:blur(20px);
+  position:relative;z-index:1;
+}
+.main-title{
+  font-family:'Orbitron',sans-serif;font-size:20px;font-weight:700;
+  text-align:center;color:var(--gold-light);margin-bottom:26px;letter-spacing:2px;
+}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-bottom:13px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field.full{grid-column:1/-1}
+label{font-size:11px;color:var(--text-dim);letter-spacing:1px;text-transform:uppercase}
+input[type=number]{
+  width:100%;padding:12px 15px;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(200,146,42,0.22);
+  border-radius:10px;color:var(--text);
+  font-family:'Cairo',sans-serif;font-size:15px;outline:none;
+  transition:border-color .2s,background .2s;-moz-appearance:textfield;
+}
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+input[type=number]:focus{border-color:var(--gold);background:rgba(200,146,42,0.07)}
+input::placeholder{color:rgba(255,255,255,0.18)}
+.warning-box{
+  display:flex;align-items:flex-start;gap:9px;
+  background:rgba(200,146,42,0.07);border:1px solid rgba(200,146,42,0.28);
+  border-radius:10px;padding:11px 15px;font-size:12px;
+  color:rgba(240,184,74,0.8);margin-bottom:16px;
+}
+.predict-btn{
+  width:100%;padding:15px;border:none;border-radius:12px;
+  background:linear-gradient(135deg,#d4982e,#f0b840,#c8862a);
+  color:#04111e;font-family:'Cairo',sans-serif;font-size:16px;font-weight:700;
+  cursor:pointer;transition:transform .2s,box-shadow .2s;
+  box-shadow:0 6px 24px rgba(200,146,42,0.32);letter-spacing:1px;
+}
+.predict-btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(200,146,42,0.55)}
+#result-box{
+  margin-top:16px;display:none;
+  background:rgba(20,180,100,0.07);border:1px solid rgba(20,180,100,0.28);
+  border-radius:12px;padding:15px 18px;
+}
+.result-label{font-size:11px;color:rgba(100,220,160,0.65);letter-spacing:1px;text-transform:uppercase;margin-bottom:5px}
+.result-val{font-family:'Orbitron',sans-serif;font-size:28px;font-weight:700;color:#4be8a0}
+.result-sub{font-size:12px;color:rgba(100,220,160,0.55);margin-top:4px}
+
+/* ══════════════ 3D PAGE ══════════════ */
+#page3d{flex-direction:column;align-items:center;justify-content:center;position:relative;background:#020d18}
+#canvas-wrap{width:100%;height:100vh}
+.hud{
+  position:fixed;top:18px;left:50%;transform:translateX(-50%);
+  background:rgba(3,12,25,0.85);
+  border:1px solid var(--border);border-radius:14px;
+  padding:11px 22px;display:flex;gap:26px;align-items:center;
+  backdrop-filter:blur(16px);z-index:10;
+  font-family:'Orbitron',sans-serif;font-size:12px;letter-spacing:1px;
+}
+.hud-item{text-align:center}
+.hud-lbl{color:var(--text-dim);font-size:9px;display:block;margin-bottom:3px;letter-spacing:1.5px}
+.hud-val{color:var(--gold-light);font-weight:700}
+.back-btn{
+  position:fixed;bottom:22px;left:50%;transform:translateX(-50%);
+  padding:11px 30px;
+  background:rgba(3,12,25,0.85);border:1px solid var(--border);
+  border-radius:50px;color:var(--text);
+  font-family:'Cairo',sans-serif;font-size:13px;font-weight:600;
+  cursor:pointer;backdrop-filter:blur(14px);
+  z-index:10;transition:background .2s,border-color .2s;
+}
+.back-btn:hover{background:rgba(200,146,42,0.18);border-color:rgba(200,146,42,0.5)}
+.corner-deco{
+  position:fixed;font-family:'Orbitron',sans-serif;
+  font-size:9px;letter-spacing:2px;color:rgba(200,146,42,0.35);z-index:10;
+}
+.corner-deco.tl{top:18px;left:18px}
+.corner-deco.tr{top:18px;right:18px}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ WELCOME ═══════════════ -->
+<div id="welcome" class="screen active">
+  <div class="ocean-bg"></div>
+  <div class="stars" id="stars"></div>
+
+  <!-- sea surface with waves -->
+  <div class="sea-surface">
+    <div class="sea-wave"></div>
+    <div class="sea-wave"></div>
+    <div class="sea-wave"></div>
+  </div>
+
+  <!-- light caustics -->
+  <div class="caustic" style="width:300px;height:300px;bottom:5%;left:10%;--cd:7s;--cdelay:0s"></div>
+  <div class="caustic" style="width:200px;height:200px;bottom:15%;right:15%;--cd:9s;--cdelay:2s"></div>
+
+  <div class="logo-ring">⚓</div>
+  <h1 class="site-title">MARINE <span>AI</span></h1>
+  <p class="site-sub">PROPELLER OPTIMIZER SYSTEM</p>
+
+  <div class="cards-grid">
+    <div class="section-label">👨‍🎓 STUDENTS</div>
+    <div class="students-row">
+      <div class="info-card">
+        <div class="card-icon">👤</div>
+        <div>
+          <div class="card-text">اسلام احمد البشير الكفراوي</div>
+          <div class="card-role">Marine Engineer</div>
+        </div>
+      </div>
+      <div class="info-card">
+        <div class="card-icon">👤</div>
+        <div>
+          <div class="card-text">بلال حسن بسام</div>
+          <div class="card-role">Marine Engineer</div>
+        </div>
+      </div>
+    </div>
+    <div class="section-label" style="margin-top:6px">🎓 SUPERVISOR</div>
+    <div class="info-card supervisor">
+      <div class="card-icon">🎓</div>
+      <div>
+        <div class="card-text">د. حسين المصري</div>
+        <div class="card-role">Academic Supervisor</div>
+      </div>
+    </div>
+  </div>
+
+  <button class="start-btn" onclick="show('main')">🚀 بدء البرنامج</button>
+</div>
+
+<!-- ═══════════════ MAIN INPUT ═══════════════ -->
+<div id="main" class="screen">
+  <div class="main-ocean-bg"></div>
+  <div id="bubbles-container"></div>
+
+  <div class="main-box">
+    <h2 class="main-title">⚙ بيانات السفينة</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>السرعة (knots)</label>
+        <input type="number" id="speed" placeholder="e.g. 15" min="0">
+      </div>
+      <div class="field">
+        <label>القدرة (kW)</label>
+        <input type="number" id="power" placeholder="e.g. 8000" min="0">
+      </div>
+      <div class="field">
+        <label>السرعة الدورانية (RPM)</label>
+        <input type="number" id="rpm" placeholder="e.g. 120" min="0">
+      </div>
+      <div class="field">
+        <label>القطر (m)</label>
+        <input type="number" id="diameter" placeholder="e.g. 5.5" min="0" step="0.1">
+      </div>
+      <div class="field full">
+        <label>عدد الريش</label>
+        <input type="number" id="blades" placeholder="3 – 7" min="2" max="9">
+      </div>
+    </div>
+    <div class="warning-box">
+      ⚠️ تأكد من صحة القيم المدخلة — صفّر الحقول قبل التعديل
+    </div>
+    <button class="predict-btn" onclick="predict()">⚙ Predict & Visualize</button>
+    <div id="result-box">
+      <div class="result-label">Propulsive Efficiency Index</div>
+      <div class="result-val" id="result-val">—</div>
+      <div class="result-sub" id="result-sub">جاري التحميل...</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ 3D ═══════════════ -->
+<div id="page3d" class="screen">
+  <div class="hud">
+    <div class="hud-item"><span class="hud-lbl">RPM</span><span class="hud-val" id="hud-rpm">—</span></div>
+    <div class="hud-item"><span class="hud-lbl">BLADES</span><span class="hud-val" id="hud-blades">—</span></div>
+    <div class="hud-item"><span class="hud-lbl">DIAMETER</span><span class="hud-val" id="hud-diam">—</span></div>
+    <div class="hud-item"><span class="hud-lbl">EFF.</span><span class="hud-val" id="hud-eff">—</span></div>
+  </div>
+  <span class="corner-deco tl">MARINE AI // SYS</span>
+  <span class="corner-deco tr">3D PROPELLER</span>
+  <div id="canvas-wrap"></div>
+  <button class="back-btn" onclick="goMain()">← رجوع للإدخال</button>
+</div>
+
+<script>
+/* ─── WELCOME DECORATIONS ─── */
+(function(){
+  // stars
+  const starsEl=document.getElementById('stars');
+  for(let i=0;i<120;i++){
+    const s=document.createElement('div');
+    s.className='star';
+    const sz=Math.random()*2.2+0.4;
+    s.style.cssText=`width:${sz}px;height:${sz}px;top:${Math.random()*65}%;left:${Math.random()*100}%;--d:${2+Math.random()*5}s;--delay:${Math.random()*5}s`;
+    starsEl.appendChild(s);
+  }
+  // bubbles on main page
+  const bc=document.getElementById('bubbles-container');
+  for(let i=0;i<18;i++){
+    const b=document.createElement('div');
+    b.className='bubble';
+    const sz=4+Math.random()*14;
+    b.style.cssText=`width:${sz}px;height:${sz}px;left:${Math.random()*100}%;bottom:${Math.random()*20}%;--bd:${6+Math.random()*12}s;--bdelay:${Math.random()*10}s`;
+    bc.appendChild(b);
+  }
+})();
+
+/* ─── NAVIGATION ─── */
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function goMain(){
+  if(animFrameId){cancelAnimationFrame(animFrameId);animFrameId=null}
+  if(renderer){renderer.dispose();renderer=null}
+  show('main');
+}
+
+/* ─── PREDICT ─── */
+let currentRPM=120,currentDiam=3,currentBlades=4,currentEff=0;
+
+function predict(){
+  const speed=parseFloat(document.getElementById('speed').value);
+  const power=parseFloat(document.getElementById('power').value);
+  const rpm=parseFloat(document.getElementById('rpm').value);
+  const diameter=parseFloat(document.getElementById('diameter').value);
+  const blades=parseInt(document.getElementById('blades').value);
+
+  if([speed,power,rpm,diameter,blades].some(v=>isNaN(v)||v<=0)){
+    alert('يرجى إدخال قيم صحيحة وموجبة في جميع الحقول');return;
+  }
+  if(blades<2||blades>9){alert('عدد الريش يجب أن يكون بين 2 و 9');return}
+
+  const J=speed*0.5144/(rpm/60*diameter);
+  const KT=0.35-0.05*J;
+  const KQ=0.05-0.006*J;
+  const eff=KQ>0?(J/(2*Math.PI))*(KT/KQ):0;
+  const effPct=Math.max(0,Math.min(99.9,eff*100));
+
+  currentRPM=rpm;currentDiam=diameter;currentBlades=blades;currentEff=effPct;
+
+  document.getElementById('result-val').textContent=effPct.toFixed(1)+'%';
+  document.getElementById('result-sub').textContent=
+    `J = ${J.toFixed(3)} · KT = ${KT.toFixed(4)} · KQ = ${KQ.toFixed(5)}`;
+  document.getElementById('result-box').style.display='block';
+  document.getElementById('hud-rpm').textContent=rpm.toFixed(0);
+  document.getElementById('hud-blades').textContent=blades;
+  document.getElementById('hud-diam').textContent=diameter.toFixed(1)+' m';
+  document.getElementById('hud-eff').textContent=effPct.toFixed(1)+'%';
+
+  setTimeout(()=>{show('page3d');init3D(blades,rpm,diameter)},900);
+}
+
+/* ══════════════════════════════════════════════════════
+   THREE.JS  — REALISTIC MARINE PROPELLER
+   ══════════════════════════════════════════════════════ */
+let renderer=null,animFrameId=null;
+
+function init3D(bladeCount,rpm,diam){
+  if(animFrameId){cancelAnimationFrame(animFrameId);animFrameId=null}
+  const wrap=document.getElementById('canvas-wrap');
+  wrap.innerHTML='';
+
+  const scene=new THREE.Scene();
+  scene.fog=new THREE.FogExp2(0x020d18,0.032);
+
+  /* ── deep ocean background ── */
+  const bgGeo=new THREE.SphereGeometry(90,32,32);
+  const bgMat=new THREE.ShaderMaterial({
+    side:THREE.BackSide,
+    uniforms:{uTime:{value:0}},
+    vertexShader:`
+      varying vec3 vPos;
+      void main(){vPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+    `,
+    fragmentShader:`
+      varying vec3 vPos;
+      uniform float uTime;
+      void main(){
+        float y=normalize(vPos).y;
+        vec3 deep=vec3(0.01,0.05,0.12);
+        vec3 mid =vec3(0.02,0.10,0.22);
+        vec3 surf=vec3(0.04,0.18,0.38);
+        vec3 c=mix(deep,mid,smoothstep(-1.,0.,y));
+        c=mix(c,surf,smoothstep(0.,0.6,y));
+        // caustic shimmer
+        float cx=vPos.x*0.05+uTime*0.07;
+        float cz=vPos.z*0.05-uTime*0.05;
+        float caus=abs(sin(cx)*sin(cz))*0.06;
+        c+=vec3(caus*0.3,caus*0.6,caus);
+        gl_FragColor=vec4(c,1.);
+      }
+    `
+  });
+  const bgSphere=new THREE.Mesh(bgGeo,bgMat);
+  scene.add(bgSphere);
+
+  /* ── camera ── */
+  const camera=new THREE.PerspectiveCamera(52,wrap.clientWidth/wrap.clientHeight,0.05,200);
+  camera.position.set(0,1.5,11);
+  camera.lookAt(0,0,0);
+
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(wrap.clientWidth,wrap.clientHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.1;
+  wrap.appendChild(renderer.domElement);
+
+  /* ── lighting ── */
+  scene.add(new THREE.AmbientLight(0x1a3a6a,1.8));
+
+  // main caustic top light
+  const topLight=new THREE.DirectionalLight(0xb8d8ff,2.5);
+  topLight.position.set(4,14,8);
+  topLight.castShadow=true;
+  topLight.shadow.mapSize.set(1024,1024);
+  scene.add(topLight);
+
+  // rim light from below/behind (simulates bioluminescence)
+  const rimLight=new THREE.DirectionalLight(0x2050a0,1.2);
+  rimLight.position.set(-8,-4,-10);
+  scene.add(rimLight);
+
+  // warm fill (propeller shaft side)
+  const fillLight=new THREE.PointLight(0xd4a030,3.5,20);
+  fillLight.position.set(5,3,7);
+  scene.add(fillLight);
+
+  // blue underwater fill
+  const blueLight=new THREE.PointLight(0x204080,2.8,22);
+  blueLight.position.set(-6,2,-5);
+  scene.add(blueLight);
+
+  /* ── MATERIALS ── */
+  // Bronze — exactly like the photo: warm gold-brown, highly polished
+  const bronzeMat=new THREE.MeshStandardMaterial({
+    color:0xb87333,
+    metalness:0.92,
+    roughness:0.18,
+    envMapIntensity:1.0,
+  });
+  const hubMat=new THREE.MeshStandardMaterial({
+    color:0xc07828,metalness:0.95,roughness:0.12
+  });
+  const shaftMat=new THREE.MeshStandardMaterial({
+    color:0x8090a0,metalness:0.98,roughness:0.08
+  });
+  const capMat=new THREE.MeshStandardMaterial({
+    color:0xd09030,metalness:0.96,roughness:0.10
+  });
+
+  /* ══════════════════════════════════
+     PROPELLER ASSEMBLY
+     Shaft runs along +Z (into screen)
+     Propeller faces -Z (toward viewer)
+     ══════════════════════════════════ */
+  const propGroup=new THREE.Group();
+  scene.add(propGroup);
+
+  /* ── SHAFT ── */
+  const shaft=new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16,0.16,14,32),
+    shaftMat
+  );
+  shaft.rotation.x=Math.PI/2;
+  shaft.position.z=4;
+  shaft.castShadow=true;
+  scene.add(shaft); // shaft is NOT part of propGroup — it doesn't spin
+
+  /* ── HUB — elongated, like in the photo ── */
+  const hub=new THREE.Mesh(
+    new THREE.CylinderGeometry(0.58,0.78,2.2,48),
+    hubMat
+  );
+  hub.rotation.x=Math.PI/2;
+  hub.castShadow=true;
+  propGroup.add(hub);
+
+  /* ── NOSE CAP (forward, toward viewer) ── */
+  const noseCap=new THREE.Mesh(
+    new THREE.SphereGeometry(0.58,32,32,0,Math.PI*2,0,Math.PI*0.52),
+    capMat
+  );
+  noseCap.rotation.x=-Math.PI/2;
+  noseCap.position.z=-1.1;
+  noseCap.castShadow=true;
+  propGroup.add(noseCap);
+
+  /* ── TAIL CONE (toward gearbox) ── */
+  const tailCone=new THREE.Mesh(
+    new THREE.ConeGeometry(0.78,1.4,40),
+    hubMat
+  );
+  tailCone.rotation.x=-Math.PI/2;
+  tailCone.position.z=1.4;
+  tailCone.castShadow=true;
+  propGroup.add(tailCone);
+
+  /* ── HUB BOLTS ── */
+  for(let i=0;i<6;i++){
+    const a=(i/6)*Math.PI*2;
+    const bolt=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.16,8),shaftMat);
+    bolt.rotation.x=Math.PI/2;
+    bolt.position.set(Math.cos(a)*0.45,Math.sin(a)*0.45,-0.3);
+    propGroup.add(bolt);
+  }
+
+  /* ── REALISTIC BLADES ── */
+  const bladeR=Math.max(1.6,Math.min(4.8,diam*0.5));
+  for(let i=0;i<bladeCount;i++){
+    const angle=(i/bladeCount)*Math.PI*2;
+    buildRealisticBlade(propGroup,angle,bladeR,bronzeMat);
+  }
+
+  /* ── GEARBOX (behind, in scene) ── */
+  const gbMat=new THREE.MeshStandardMaterial({color:0x3a4858,metalness:0.85,roughness:0.4});
+  const gb=new THREE.Mesh(new THREE.BoxGeometry(3.0,2.8,3.2),gbMat);
+  gb.position.set(0,0,9);
+  gb.castShadow=true;
+  scene.add(gb);
+
+  const gbRing=new THREE.Mesh(new THREE.TorusGeometry(1.5,0.14,16,48),gbMat);
+  gbRing.position.set(0,0,7.4);
+  scene.add(gbRing);
+
+  /* ── UNDERWATER PARTICLES (bubbles + plankton) ── */
+  const ptGeo=new THREE.BufferGeometry();
+  const ptCount=800;
+  const ptPos=new Float32Array(ptCount*3);
+  const ptVel=[];
+  for(let i=0;i<ptCount;i++){
+    ptPos[i*3]  =(Math.random()-.5)*36;
+    ptPos[i*3+1]=(Math.random()-.5)*22;
+    ptPos[i*3+2]=(Math.random()-.5)*22;
+    ptVel.push({
+      vx:(Math.random()-.5)*0.004,
+      vy: Math.random()*0.003+0.001,
+      vz:(Math.random()-.5)*0.003
+    });
+  }
+  ptGeo.setAttribute('position',new THREE.BufferAttribute(ptPos,3));
+  const ptMat=new THREE.PointsMaterial({
+    color:0x5090d0,size:0.055,transparent:true,opacity:0.5
+  });
+  scene.add(new THREE.Points(ptGeo,ptMat));
+
+  /* ── MOUSE / TOUCH ORBIT ── */
+  let isDrag=false,prevX=0,prevY=0;
+  let theta=0.3,phi=0.18,camR=11;
+
+  renderer.domElement.addEventListener('mousedown',e=>{isDrag=true;prevX=e.clientX;prevY=e.clientY});
+  window.addEventListener('mouseup',()=>isDrag=false);
+  window.addEventListener('mousemove',e=>{
+    if(!isDrag)return;
+    theta-=(e.clientX-prevX)*0.005;
+    phi  -=(e.clientY-prevY)*0.005;
+    phi=Math.max(-1.2,Math.min(1.2,phi));
+    prevX=e.clientX;prevY=e.clientY;
+  });
+  renderer.domElement.addEventListener('wheel',e=>{
+    camR=Math.max(4,Math.min(24,camR+e.deltaY*0.013));
+  });
+  let tPrev=null;
+  renderer.domElement.addEventListener('touchstart',e=>{tPrev={x:e.touches[0].clientX,y:e.touches[0].clientY}});
+  renderer.domElement.addEventListener('touchmove',e=>{
+    if(!tPrev)return;
+    theta-=(e.touches[0].clientX-tPrev.x)*0.005;
+    phi  -=(e.touches[0].clientY-tPrev.y)*0.005;
+    phi=Math.max(-1.2,Math.min(1.2,phi));
+    tPrev={x:e.touches[0].clientX,y:e.touches[0].clientY};
+  });
+  window.addEventListener('resize',()=>{
+    camera.aspect=wrap.clientWidth/wrap.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(wrap.clientWidth,wrap.clientHeight);
+  });
+
+  /* ── ANIMATE ── */
+  let t=0;
+  function animate(){
+    animFrameId=requestAnimationFrame(animate);
+    t+=0.01;
+
+    // spin around shaft axis (Z)
+    const rpmSpeed=currentRPM*0.00022;
+    propGroup.rotation.z+=rpmSpeed;
+
+    // caustic background time
+    bgMat.uniforms.uTime.value=t;
+
+    // subtle fill light flicker
+    fillLight.intensity=3.2+0.5*Math.sin(t*1.8);
+    blueLight.intensity=2.5+0.4*Math.sin(t*1.3+1.2);
+
+    // orbit camera
+    camera.position.x=camR*Math.cos(theta)*Math.cos(phi);
+    camera.position.y=camR*Math.sin(phi)+0.8;
+    camera.position.z=camR*Math.sin(theta)*Math.cos(phi);
+    camera.lookAt(0,0,0);
+
+    // animate particles
+    const pa=ptGeo.attributes.position.array;
+    for(let i=0;i<ptCount;i++){
+      pa[i*3]  +=ptVel[i].vx;
+      pa[i*3+1]+=ptVel[i].vy;
+      pa[i*3+2]+=ptVel[i].vz;
+      if(pa[i*3+1]>12){pa[i*3+1]=-11;pa[i*3]=(Math.random()-.5)*36;pa[i*3+2]=(Math.random()-.5)*22}
+      if(pa[i*3]>18)pa[i*3]=-18;
+      if(pa[i*3]<-18)pa[i*3]=18;
+    }
+    ptGeo.attributes.position.needsUpdate=true;
+
+    renderer.render(scene,camera);
+  }
+  animate();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   buildRealisticBlade()
+
+   Builds a single propeller blade that matches real marine props:
+   - Wide, swept-back planform (skewed ~35° at tip)
+   - Strong pitch (angle increases from hub to mid, tapers at tip)
+   - Thick airfoil at root, thin at tip
+   - Positive rake (blades lean aft)
+   - Smooth leading edge, pointed trailing edge
+
+   Coordinate system:
+     - Hub at origin, shaft along Z
+     - Blades radiate outward in the XY plane
+     - Blade thickness / pitch expressed in Z offset
+   ══════════════════════════════════════════════════════════════ */
+function buildRealisticBlade(parent, baseAngle, R, mat){
+
+  const SPAN  = 28;  // spanwise divisions (root→tip)
+  const CHORD = 18;  // chordwise divisions (LE→TE)
+
+  /* ── planform functions (t = 0 at root, 1 at tip) ── */
+
+  // chord width: wide in middle, tapering to a near-point at tip
+  function chord(t){
+    if(t<0.08) return 0.22+t*4.5;          // narrow at root fillet
+    if(t<0.40) return 0.58+t*0.55;         // expanding
+    if(t<0.72) return 0.80+t*0.10;         // max ~0.87 at 72%
+    return 0.87*Math.pow((1-t)/0.28,0.38); // tip taper
+  }
+
+  // blade thickness (fraction of chord): NACA-like, thick at root
+  function thickness(t){
+    return (0.22-0.18*t)*Math.pow(1-t*0.75,0.7);
+  }
+
+  // pitch angle (radians): twist from root to tip
+  // real props have ~40° at root decreasing to ~20° at tip
+  function pitchAngle(t){
+    return (0.72 - 0.42*t) * (1 - 0.15*t*t);
+  }
+
+  // skew: blades lean backwards (in tangential direction) toward tip
+  function skewAngle(t){
+    return t*t * 0.62;  // ~35° total skew at tip
+  }
+
+  // rake: blades lean aft (in axial Z direction)
+  function rakeZ(t){
+    return t*t * R * 0.22;
+  }
+
+  // camber: airfoil camber line (NACA-style, s from -0.5 to 0.5)
+  function camber(s,t){
+    // max camber at ~35% chord
+    const mc=0.055*(1-t*0.4);
+    if(s<-0.15) return mc*(s+0.5)*(s+0.5)*8;  // LE camber
+    return mc*(1-4*(s-0.1)*(s-0.1));            // mid+TE
+  }
+
+  /* ── build vertex arrays ── */
+  const totalV=(SPAN+1)*(CHORD+1);
+  const posF=new Float32Array(totalV*3); // suction face (-Z normal)
+  const posB=new Float32Array(totalV*3); // pressure face (+Z normal)
+
+  const HUB_R=0.82;
+
+  for(let si=0;si<=SPAN;si++){
+    const t=si/SPAN;
+    const r=HUB_R+t*(R-HUB_R);
+
+    const cw  =chord(t)*R*0.30;      // chord width in world units
+    const th  =thickness(t)*cw;      // half-thickness
+    const p   =pitchAngle(t);        // pitch twist angle
+    const sk  =baseAngle+skewAngle(t); // angular position (skew)
+    const rk  =rakeZ(t);             // axial offset
+
+    // radial direction in XY
+    const rx=Math.cos(sk), ry=Math.sin(sk);
+    // chord (tangential) direction in XY, perpendicular to radius
+    const cx=-Math.sin(sk), cy=Math.cos(sk);
+
+    for(let ci=0;ci<=CHORD;ci++){
+      const s=ci/CHORD-0.5;   // -0.5 (LE) → +0.5 (TE)
+
+      const localChord=s*cw;
+      const cam=camber(s,t);
+
+      // Z offsets: pitch rotates the chord line, camber curves it
+      const zCamber=cam*Math.cos(p);
+      const zPitch =localChord*Math.sin(p);
+      const zBase  =zCamber+zPitch+rk;
+
+      // face separation (thickness along Z after pitch)
+      const dz=th*Math.cos(p);
+
+      // XY position: radial + chordwise
+      const px=r*rx+localChord*cx;
+      const py=r*ry+localChord*cy;
+
+      const idx=si*(CHORD+1)+ci;
+      posF[idx*3]=px; posF[idx*3+1]=py; posF[idx*3+2]=zBase-dz; // suction
+      posB[idx*3]=px; posB[idx*3+1]=py; posB[idx*3+2]=zBase+dz; // pressure
+    }
+  }
+
+  /* ── build indices for both faces + edges ── */
+  // We'll merge posF and posB into one geometry
+  const allPos=new Float32Array(totalV*2*3);
+  allPos.set(posF,0);
+  allPos.set(posB,totalV*3);
+
+  const S=totalV; // offset to pressure-side verts
+
+  // index builder
+  const maxTris=(SPAN*CHORD*2 + SPAN*2 + CHORD*2)*2*3;
+  const idx=new Uint32Array(maxTris);
+  let n=0;
+
+  function tri(a,b,c){idx[n++]=a;idx[n++]=b;idx[n++]=c}
+  function quad(a,b,c,d){tri(a,b,c);tri(a,c,d)}
+
+  // suction face (CCW from viewer at -Z)
+  for(let si=0;si<SPAN;si++) for(let ci=0;ci<CHORD;ci++){
+    const a=si*(CHORD+1)+ci;
+    const b=a+1;
+    const c=a+(CHORD+1)+1;
+    const d=a+(CHORD+1);
+    quad(a,d,c,b);
+  }
+  // pressure face (CW from viewer at -Z → CCW from +Z side)
+  for(let si=0;si<SPAN;si++) for(let ci=0;ci<CHORD;ci++){
+    const a=S+si*(CHORD+1)+ci;
+    const b=a+1;
+    const c=a+(CHORD+1)+1;
+    const d=a+(CHORD+1);
+    quad(a,b,c,d);
+  }
+  // leading edge cap (ci=0)
+  for(let si=0;si<SPAN;si++){
+    const f=si*(CHORD+1);
+    const f1=(si+1)*(CHORD+1);
+    quad(f,f1,S+f1,S+f);
+  }
+  // trailing edge cap (ci=CHORD)
+  for(let si=0;si<SPAN;si++){
+    const f=si*(CHORD+1)+CHORD;
+    const f1=(si+1)*(CHORD+1)+CHORD;
+    quad(f,S+f,S+f1,f1);
+  }
+  // tip cap
+  for(let ci=0;ci<CHORD;ci++){
+    const f=SPAN*(CHORD+1)+ci;
+    quad(f,f+1,S+f+1,S+f);
+  }
+  // root fillet cap
+  for(let ci=0;ci<CHORD;ci++){
+    const f=ci;
+    quad(f,S+f,S+f+1,f+1);
+  }
+
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(allPos,3));
+  geo.setIndex(new THREE.BufferAttribute(idx.slice(0,n),1));
+  geo.computeVertexNormals();
+
+  const mesh=new THREE.Mesh(geo,mat);
+  mesh.castShadow=true;
+  mesh.receiveShadow=true;
+  parent.add(mesh);
+}
+</script>
+</body>
+</html>
